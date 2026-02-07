@@ -1,0 +1,13 @@
+[package]
+name = "orbit-sim-demo"
+version = "0.5.0"
+edition = "2021"
+
+[lib]
+name = "orbit_sim_demo"
+path = "lib.rs"
+crate-type = ["cdylib"]
+
+[dependencies]
+wasm-bindgen = "0.2"
+js-sys = "0.3"

@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orbit Sim WASM Test</title>
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            max-width: 800px;
+            margin: 50px auto;
+            padding: 20px;
+            background: #1a1a2e;
+            color: #eee;
+        }
+        .section {
+            background: #16213e;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+        .success { color: #4ade80; }
+        .error { color: #f87171; }
+        .info { color: #60a5fa; }
+        button {
+            background: #4f46e5;
+            color: white;
+            border: none;
+            padding: 10px 20px;
+            border-radius: 4px;
+            cursor: pointer;
+            margin: 5px;
+        }
+        button:hover { background: #4338ca; }
+        pre {
+            background: #0f0f23;
+            padding: 15px;
+            border-radius: 4px;
+            overflow-x: auto;
+        }
+    </style>
+</head>
+<body>
+    <h1>🚀 Orbit Sim WASM Test</h1>
+    
+    <div class="section">
+        <h2>Test Results</h2>
+        <div id="results"></div>
+    </div>
+
+    <div class="section">
+        <h2>Controls</h2>
+        <button onclick="runBasicTest()">Run Basic Test</button>
+        <button onclick="runStepTest()">Run Step Test (100 steps)</button>
+        <button onclick="runTrajectoryTest()">Run Trajectory Prediction</button>
+    </div>
+
+    <div class="section">
+        <h2>Output</h2>
+        <pre id="output">Click a test button to start...</pre>
+    </div>
+
+    <script type="module">
+        import init, { UniverseWasm } from './pkg/orbit_sim_demo.js';
+
+        let universe = null;
+        const resultsDiv = document.getElementById('results');
+        const outputDiv = document.getElementById('output');
+
+        function log(message, type = 'info') {
+            const timestamp = new Date().toLocaleTimeString();
+            const className = type === 'success' ? 'success' : type === 'error' ? 'error' : 'info';
+            outputDiv.innerHTML = `[${timestamp}] ${message}\n` + outputDiv.innerHTML;
+        }
+
+        function addResult(testName, passed) {
+            const className = passed ? 'success' : 'error';
+            const icon = passed ? '✅' : '❌';
+            resultsDiv.innerHTML += `<p class="${className}">${icon} ${testName}</p>`;
+        }
+
+        async function initWasm() {
+            try {
+                log('Initializing WASM module...', 'info');
+                await init();
+                log('WASM module initialized successfully!', 'success');
+                addResult('WASM Initialization', true);
+                
+                // Create universe
+                universe = new UniverseWasm(6.674e-11);
+                log('Universe created with G = 6.674e-11', 'info');
+                addResult('Universe Creation', true);
+                
+                return true;
+            } catch (error) {
+                log(`WASM initialization failed: ${error}`, 'error');
+                addResult('WASM Initialization', false);
+                return false;
+            }
+        }
+
+        async function runBasicTest() {
+            if (!universe) {
+                const initialized = await initWasm();
+                if (!initialized) return;
+            }
+
+            try {
+                log('\n=== Running Basic Test ===', 'info');
+                
+                // Add a celestial body (Sun)
+                log('Adding Sun...', 'info');
+                universe.add_celestial_body(0, 1.989e30, 0, 0, 0, 0, 0, 0, 6.96e8);
+                log('Sun added successfully', 'success');
+                
+                // Add Earth
+                log('Adding Earth...', 'info');
+                universe.add_celestial_body(1, 5.972e24, 1.496e11, 0, 0, 0, 29780, 0, 6.371e6);
+                log('Earth added successfully', 'success');
+                
+                // Add spacecraft
+                log('Adding spacecraft...', 'info');
+                universe.add_spacecraft(0, 1.5e11, 0, 0, 0, 30000, 0);
+                log('Spacecraft added successfully', 'success');
+                
+                // Get initial state
+                const bodiesCount = universe.get_bodies_count();
+                const craftsCount = universe.get_crafts_count();
+                log(`Bodies: ${bodiesCount}, Crafts: ${craftsCount}`, 'info');
+                
+                // Get positions
+                const sunPos = universe.get_body_pos(0);
+                const earthPos = universe.get_body_pos(1);
+                const craftPos = universe.get_craft_pos(0);
+                
+                log(`Sun position: [${sunPos?.map(x => x.toExponential(2)).join(', ')}]`, 'info');
+                log(`Earth position: [${earthPos?.map(x => x.toExponential(2)).join(', ')}]`, 'info');
+                log(`Spacecraft position: [${craftPos?.map(x => x.toExponential(2)).join(', ')}]`, 'info');
+                
+                addResult('Basic Test (Add bodies/crafts, get positions)', true);
+                log('Basic test completed successfully!', 'success');
+                
+            } catch (error) {
+                log(`Basic test failed: ${error}`, 'error');
+                addResult('Basic Test', false);
+            }
+        }
+
+        async function runStepTest() {
+            if (!universe) {
+                const initialized = await initWasm();
+                if (!initialized) return;
+            }
+
+            try {
+                log('\n=== Running Step Test (100 steps) ===', 'info');
+                
+                const startTime = performance.now();
+                const dt = 3600; // 1 hour per step
+                
+                for (let i = 0; i < 100; i++) {
+                    universe.step(dt);
+                    if (i % 20 === 0) {
+                        log(`Step ${i}: time = ${universe.get_time()}`, 'info');
+                    }
+                }
+                
+                const endTime = performance.now();
+                const duration = (endTime - startTime).toFixed(2);
+                
+                log(`100 steps completed in ${duration}ms`, 'success');
+                log(`Final time: ${universe.get_time()}`, 'info');
+                
+                // Get final positions
+                const earthPos = universe.get_body_pos(1);
+                log(`Final Earth position: [${earthPos?.map(x => x.toExponential(2)).join(', ')}]`, 'info');
+                
+                addResult(`Step Test (100 steps, ${duration}ms)`, true);
+                
+            } catch (error) {
+                log(`Step test failed: ${error}`, 'error');
+                addResult('Step Test', false);
+            }
+        }
+
+        async function runTrajectoryTest() {
+            if (!universe) {
+                const initialized = await initWasm();
+                if (!initialized) return;
+            }
+
+            try {
+                log('\n=== Running Trajectory Prediction Test ===', 'info');
+                
+                const startTime = performance.now();
+                
+                // Predict 1000 steps
+                const steps = 1000;
+                const stepDt = 3600; // 1 hour per step
+                
+                log(`Predicting ${steps} steps...`, 'info');
+                const trajectory = universe.predict_trajectory(0, steps, stepDt);
+                
+                const endTime = performance.now();
+                const duration = (endTime - startTime).toFixed(2);
+                
+                log(`Trajectory prediction completed in ${duration}ms`, 'success');
+                log(`Predicted ${trajectory.length / 3} position points`, 'info');
+                
+                // Show first and last points
+                const firstX = trajectory[0].toExponential(2);
+                const lastX = trajectory[trajectory.length - 3].toExponential(2);
+                log(`First point x: ${firstX}, Last point x: ${lastX}`, 'info');
+                
+                addResult(`Trajectory Test (${steps} steps, ${duration}ms)`, true);
+                
+            } catch (error) {
+                log(`Trajectory test failed: ${error}`, 'error');
+                addResult('Trajectory Test', false);
+            }
+        }
+
+        // Expose functions to window
+        window.runBasicTest = runBasicTest;
+        window.runStepTest = runStepTest;
+        window.runTrajectoryTest = runTrajectoryTest;
+
+        // Auto-run initialization on load
+        initWasm();
+    </script>
+</body>
+</html>
