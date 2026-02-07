@@ -1,0 +1,23 @@
+# Build artifacts
+target/
+pkg/
+.wasm
+.wasm
+
+# Dependencies
+node_modules/
+
+# Editor
+.vscode/
+.idea
+
+# Logs
+*.log
+.DS_Store
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Test files
+*.test.tsx
